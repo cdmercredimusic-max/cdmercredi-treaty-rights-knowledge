@@ -1,0 +1,39 @@
+name: Daily Treaty Knowledge Pages
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 14 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: treaty-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Validate guides and check sources
+        run: |
+          node --check app.js
+          node --check articles.js
+          node -e "global.window={}; require('./articles.js'); if(window.GUIDES.length!==100) process.exit(1)"
+          python3 check_sources.py
+      - name: Prepare website
+        run: |
+          mkdir -p public
+          cp index.html style.css articles.js app.js sources.json source-status.json public/
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+      - uses: actions/deploy-pages@v4
+        id: deployment
